@@ -1,0 +1,80 @@
+import React, { useState } from 'react';
+import SingleUpdate from './SingleUpdate';
+import BulkUpdate from './BulkUpdate';
+
+function UpdatePanel({ operation }) {
+    const [mode, setMode] = useState('single'); // 'single' or 'bulk'
+
+    const operationTitles = {
+        price: 'Update Price',
+        image: 'Update Image',
+        title: 'Update Title',
+        stock: 'Update Stock'
+    };
+
+    return (
+        <div>
+            <h2 style={{ fontSize: '1.8rem', fontWeight: '700', marginBottom: '2rem', textAlign: 'center' }}>
+                {operationTitles[operation]}
+            </h2>
+
+            {/* Tab Navigation */}
+            <div style={{
+                display: 'flex',
+                borderBottom: '2px solid var(--border)',
+                marginBottom: '2rem',
+                gap: '0'
+            }}>
+                <button
+                    onClick={() => setMode('single')}
+                    style={{
+                        flex: 1,
+                        padding: '1rem',
+                        background: mode === 'single' ? 'var(--surface)' : 'transparent',
+                        border: 'none',
+                        borderBottom: mode === 'single' ? '3px solid var(--primary)' : '3px solid transparent',
+                        color: mode === 'single' ? 'var(--primary)' : 'var(--text-secondary)',
+                        fontWeight: mode === 'single' ? '700' : '500',
+                        fontSize: '1rem',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        marginBottom: '-2px'
+                    }}
+                >
+                    Single Update
+                </button>
+                <button
+                    onClick={() => setMode('bulk')}
+                    style={{
+                        flex: 1,
+                        padding: '1rem',
+                        background: mode === 'bulk' ? 'var(--surface)' : 'transparent',
+                        border: 'none',
+                        borderBottom: mode === 'bulk' ? '3px solid var(--primary)' : '3px solid transparent',
+                        color: mode === 'bulk' ? 'var(--primary)' : 'var(--text-secondary)',
+                        fontWeight: mode === 'bulk' ? '700' : '500',
+                        fontSize: '1rem',
+                        cursor: 'pointer',
+                        transition: 'all 0.3s ease',
+                        position: 'relative',
+                        marginBottom: '-2px'
+                    }}
+                >
+                    Bulk Update
+                </button>
+            </div>
+
+            {/* Content Area */}
+            <div style={{ animation: 'fadeIn 0.3s ease-out' }}>
+                {mode === 'single' ? (
+                    <SingleUpdate operation={operation} />
+                ) : (
+                    <BulkUpdate operation={operation} />
+                )}
+            </div>
+        </div>
+    );
+}
+
+export default UpdatePanel;
