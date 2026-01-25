@@ -3,6 +3,7 @@ import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import { FaUpload, FaFileAlt, FaCheckCircle, FaTimesCircle, FaDownload, FaSpinner } from 'react-icons/fa';
 import { api } from '../services/api';
+import Currency from './Currency';
 
 function BulkUpdate({ operation }) {
     const [file, setFile] = useState(null);
@@ -532,13 +533,13 @@ function BulkUpdate({ operation }) {
                                         {operation === 'price' && (
                                             <td style={{ fontWeight: '600' }}>
                                                 {result.oldPrice !== null && result.oldPrice !== undefined
-                                                    ? `AED ${parseFloat(result.oldPrice).toFixed(2)}`
+                                                    ? <Currency amount={result.oldPrice} />
                                                     : '-'}
                                             </td>
                                         )}
                                         <td style={{ fontWeight: '600', color: result.skipped ? 'var(--warning)' : 'inherit' }}>
                                             {operation === 'price' && result.value && !isNaN(result.value)
-                                                ? `AED ${parseFloat(result.value).toFixed(2)}`
+                                                ? <Currency amount={result.value} />
                                                 : result.value || '-'}
                                         </td>
                                         <td style={{ fontSize: '0.85rem', color: result.skipped ? 'var(--warning)' : 'var(--text-secondary)' }}>

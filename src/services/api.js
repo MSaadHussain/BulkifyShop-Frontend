@@ -71,5 +71,17 @@ export const api = {
     bulkProcess: async (rows) => {
         const response = await axios.post(`${API_BASE}/bulk/process`, { rows });
         return response.data;
+    },
+
+    // Lookup product by title
+    lookupProductByTitle: async (title) => {
+        const response = await axios.post(`${API_BASE}/product/lookup-by-title`, { title });
+        return response.data;
+    },
+
+    // Update barcode
+    updateBarcode: async (variantId, barcode) => {
+        const response = await axios.put(`${API_BASE}/product/barcode`, { variantId, barcode });
+        return response.data;
     }
 };

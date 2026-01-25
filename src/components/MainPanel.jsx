@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { FaDollarSign, FaImage, FaEdit, FaBox, FaBarcode, FaSearch, FaToggleOn, FaToggleOff, FaFileAlt, FaTags } from 'react-icons/fa';
 import { api } from '../services/api';
+import Currency from './Currency';
+
 
 function MainPanel({ onSelectOperation }) {
     const [barcode, setBarcode] = useState('');
@@ -47,6 +49,13 @@ function MainPanel({ onSelectOperation }) {
             color: '#ef4444'
         },
         {
+            id: 'barcode',
+            title: 'Update Barcode',
+            icon: FaBarcode,
+            description: 'Update product barcodes by searching title',
+            color: '#14b8a6'
+        },
+        {
             id: 'status',
             title: 'Update Status',
             icon: FaToggleOn,
@@ -68,6 +77,7 @@ function MainPanel({ onSelectOperation }) {
             color: '#ec4899'
         }
     ];
+
 
     const showMessage = (type, text) => {
         setMessage({ type, text });
@@ -234,7 +244,7 @@ function MainPanel({ onSelectOperation }) {
                             <div style={{ flex: 1, minWidth: '250px' }}>
                                 <h4 style={{ fontSize: '1.2rem', fontWeight: '700', marginBottom: '0.5rem' }}>{product.title}</h4>
                                 <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-                                    <span><strong>Price:</strong> AED {product.price}</span>
+                                    <span><strong>Price:</strong> <Currency amount={product.price} /></span>
                                     <span><strong>Barcode:</strong> {product.barcode}</span>
                                     <span className={`status-badge status-${product.status.toLowerCase()}`}>{product.status}</span>
                                 </div>

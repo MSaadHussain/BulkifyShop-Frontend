@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FaBox, FaDollarSign, FaImage, FaToggleOn, FaToggleOff } from 'react-icons/fa';
 import { api } from '../services/api';
+import Currency from './Currency';
 
 function ProductCard({ product, onUpdate }) {
     const [loading, setLoading] = useState(false);
@@ -127,7 +128,7 @@ function ProductCard({ product, onUpdate }) {
                     <div className="product-meta">
                         <div className="meta-item">
                             <span className="meta-label">Price</span>
-                            <span className="meta-value">AED {product.price}</span>
+                            <span className="meta-value"><Currency amount={product.price} /></span>
                         </div>
                         <div className="meta-item">
                             <span className="meta-label">Barcode</span>
