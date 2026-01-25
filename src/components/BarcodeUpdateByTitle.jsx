@@ -385,12 +385,9 @@ function BarcodeUpdateByTitle() {
                             </p>
                         </div>
                     )}
-                </div>
+                </>
             )}
-        </>
-    )
-}
-        </div >
+        </div>
     );
 }
 
