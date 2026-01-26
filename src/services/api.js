@@ -83,5 +83,25 @@ export const api = {
     updateBarcode: async (variantId, barcode) => {
         const response = await axios.put(`${API_BASE}/product/barcode`, { variantId, barcode });
         return response.data;
+    },
+
+    // Order Management
+    getOrders: async (limit = 20, cursor = null) => {
+        const response = await axios.get(`${API_BASE}/orders`, { params: { limit, cursor } });
+        return response.data;
+    },
+
+    getOrderDetails: async (orderId) => {
+        const response = await axios.get(`${API_BASE}/orders/${orderId}`);
+        return response.data;
+    },
+
+    substituteLineItem: async (orderId, lineItemId, newVariantId, updatePrice) => {
+        const response = await axios.post(`${API_BASE}/orders/${orderId}/substitute`, {
+            lineItemId,
+            newVariantId,
+            updatePrice
+        });
+        return response.data;
     }
 };
