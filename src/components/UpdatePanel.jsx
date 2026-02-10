@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import SingleUpdate from './SingleUpdate';
 import BulkUpdate from './BulkUpdate';
 import BarcodeUpdateByTitle from './BarcodeUpdateByTitle';
+import OrderSubstitution from './OrderSubstitution';
 
 function UpdatePanel({ operation }) {
     const [mode, setMode] = useState('single'); // 'single' or 'bulk'
@@ -11,7 +12,8 @@ function UpdatePanel({ operation }) {
         image: 'Update Image',
         title: 'Update Title',
         stock: 'Update Stock',
-        barcode: 'Update Barcode by Title'
+        barcode: 'Update Barcode by Title',
+        substitution: 'Order Substitution'
     };
 
     // For barcode operation, show only the barcode update by title component
@@ -19,6 +21,15 @@ function UpdatePanel({ operation }) {
         return (
             <div>
                 <BarcodeUpdateByTitle />
+            </div>
+        );
+    }
+
+    // For order substitution, show special component
+    if (operation === 'substitution') {
+        return (
+            <div>
+                <OrderSubstitution />
             </div>
         );
     }

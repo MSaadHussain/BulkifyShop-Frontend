@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaDollarSign, FaImage, FaEdit, FaBox, FaBarcode, FaSearch, FaToggleOn, FaToggleOff, FaFileAlt, FaTags } from 'react-icons/fa';
+import { FaDollarSign, FaImage, FaEdit, FaBox, FaBoxOpen, FaBarcode, FaSearch, FaToggleOn, FaToggleOff, FaFileAlt, FaTags } from 'react-icons/fa';
 import { api } from '../services/api';
 import Currency from './Currency';
 
@@ -54,6 +54,13 @@ function MainPanel({ onSelectOperation }) {
             icon: FaBarcode,
             description: 'Update product barcodes by searching title',
             color: '#14b8a6'
+        },
+        {
+            id: 'substitution',
+            title: 'Order Substitution',
+            icon: FaBoxOpen,
+            description: 'Substitute items in open orders',
+            color: '#f59e0b'
         },
         {
             id: 'status',
