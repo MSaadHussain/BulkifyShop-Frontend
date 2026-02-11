@@ -77,6 +77,13 @@ function MainPanel({ onSelectOperation }) {
             color: '#06b6d4'
         },
         {
+            id: 'descByTitle',
+            title: 'Desc by Title',
+            icon: FaFileAlt,
+            description: 'Add descriptions to products (only if missing) via title search',
+            color: '#a78bfa'
+        },
+        {
             id: 'category',
             title: 'Update Category',
             icon: FaTags,

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import SingleUpdate from './SingleUpdate';
 import BulkUpdate from './BulkUpdate';
 import BarcodeUpdateByTitle from './BarcodeUpdateByTitle';
+import DescriptionUpdateByTitle from './DescriptionUpdateByTitle';
+import StatusUpdate from './StatusUpdate';
 import OrderSubstitution from './OrderSubstitution';
 
 function UpdatePanel({ operation }) {
@@ -13,6 +15,8 @@ function UpdatePanel({ operation }) {
         title: 'Update Title',
         stock: 'Update Stock',
         barcode: 'Update Barcode by Title',
+        descByTitle: 'Update Description by Title',
+        status: 'Update Status',
         substitution: 'Order Substitution'
     };
 
@@ -21,6 +25,24 @@ function UpdatePanel({ operation }) {
         return (
             <div>
                 <BarcodeUpdateByTitle />
+            </div>
+        );
+    }
+
+    // For description by title operation, show the description update by title component
+    if (operation === 'descByTitle') {
+        return (
+            <div>
+                <DescriptionUpdateByTitle />
+            </div>
+        );
+    }
+
+    // For status operation, show the status update component with barcode/title toggle
+    if (operation === 'status') {
+        return (
+            <div>
+                <StatusUpdate />
             </div>
         );
     }

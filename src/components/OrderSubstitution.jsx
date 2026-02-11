@@ -82,7 +82,9 @@ function OrderSubstitution() {
         try {
             const result = await api.lookupProductByTitle(searchQuery.trim());
             if (result.success) {
-                setSearchResults(result.data);
+                // Only show ACTIVE products as substitution candidates
+                const activeProducts = result.data.filter(p => p.status === 'ACTIVE');
+                setSearchResults(activeProducts);
             } else {
                 setSearchResults([]); // No results
             }
@@ -107,28 +109,29 @@ function OrderSubstitution() {
 
         setShowPriceConfirm(false);
         setLoading(true);
+        setSubstitutingItem(null);
+        setSelectedSubstitute(null);
 
         try {
             const result = await api.substituteLineItem(
-                selectedOrder.graphId, // Use Graph ID
-                substitutingItem.graphId, // Use Graph ID
+                selectedOrder.id, // Use numeric ID for URL routing
+                substitutingItem.graphId, // Graph ID for line item (sent in body)
                 selectedSubstitute.variantId,
                 updatePrice
             );
 
             if (result.success) {
-                showMsg('success', 'Item substituted successfully!');
-                // Refresh order details
-                handleOrderClick(selectedOrder.id);
+                showMsg('success', 'Item substituted successfully! Refreshing order...');
+                // Wait for Shopify to finish processing the edit before re-fetching
+                await new Promise(resolve => setTimeout(resolve, 1500));
+                await handleOrderClick(selectedOrder.id);
             } else {
                 showMsg('error', result.error || 'Substitution failed');
+                setLoading(false);
             }
         } catch (error) {
             showMsg('error', error.message);
-        } finally {
             setLoading(false);
-            setSubstitutingItem(null);
-            setSelectedSubstitute(null);
         }
     };
 
