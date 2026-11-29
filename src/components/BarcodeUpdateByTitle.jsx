@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaSearch, FaBarcode, FaCheck, FaTimes } from 'react-icons/fa';
+import { FaSearch, FaBarcode, FaCheck, FaTimes, FaClone, FaUser } from 'react-icons/fa';
 import { api } from '../services/api';
 import ProductCard from './ProductCard';
 import Currency from './Currency';
@@ -14,6 +14,11 @@ function BarcodeUpdateByTitle() {
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
 
+    // Multi-update state
+    const [multiMode, setMultiMode] = useState(false);
+    const [multiProducts, setMultiProducts] = useState([]); // [{...product, newBarcode: '', selected: true, updated: false}]
+    const [multiUpdating, setMultiUpdating] = useState(false);
+
     const showMessage = (type, text) => {
         setMessage({ type, text });
         setTimeout(() => setMessage({ type: '', text: '' }), 5000);
@@ -27,6 +32,7 @@ function BarcodeUpdateByTitle() {
         }
 
         setLoading(true);
+        setMultiProducts([]);
         try {
             const result = await api.lookupProductByTitle(searchTitle.trim());
 
@@ -34,43 +40,67 @@ function BarcodeUpdateByTitle() {
                 let products = result.data;
                 const searchedTitle = searchTitle.trim();
 
-                // If multiple products found, try to find exact title match
-                if (products.length > 1) {
+                if (multiMode) {
+                    // In multi mode, show all matching products with barcode inputs
                     const exactMatches = products.filter(p =>
-                        p.title === searchedTitle
+                        p.title.toLowerCase() === searchedTitle.toLowerCase()
                     );
 
-                    if (exactMatches.length === 1) {
-                        // Found exactly one product with exact title match - auto-select it
-                        showMessage('success', `Found exact title match: ${exactMatches[0].title}`);
-                        handleSelectProduct(exactMatches[0]);
-                        return;
-                    } else if (exactMatches.length > 1) {
-                        // Multiple exact matches (unlikely but possible) - show only exact matches
-                        products = exactMatches;
-                        showMessage('success', `Found ${exactMatches.length} products with exact title match`);
+                    const productsToShow = exactMatches.length > 0 ? exactMatches : products;
+
+                    if (productsToShow.length === 0) {
+                        showMessage('error', 'No products found with that title');
                     } else {
-                        // No exact match - show all results with info message
-                        showMessage('info', `No exact title match. Found ${products.length} similar products. Please select one.`);
+                        const multiList = productsToShow.map(p => ({
+                            ...p,
+                            newBarcode: '',
+                            selected: true,
+                            updated: false,
+                            updating: false,
+                            error: null
+                        }));
+                        setMultiProducts(multiList);
+                        showMessage('success', `Found ${productsToShow.length} product${productsToShow.length > 1 ? 's' : ''} matching "${searchedTitle}"`);
                     }
-                }
+                    setSearchResults([]);
+                    setSelectedProduct(null);
+                } else {
+                    // Single mode - existing logic
+                    if (products.length > 1) {
+                        const exactMatches = products.filter(p =>
+                            p.title === searchedTitle
+                        );
 
-                setSearchResults(products);
+                        if (exactMatches.length === 1) {
+                            showMessage('success', `Found exact title match: ${exactMatches[0].title}`);
+                            handleSelectProduct(exactMatches[0]);
+                            return;
+                        } else if (exactMatches.length > 1) {
+                            products = exactMatches;
+                            showMessage('success', `Found ${exactMatches.length} products with exact title match`);
+                        } else {
+                            showMessage('info', `No exact title match. Found ${products.length} similar products. Please select one.`);
+                        }
+                    }
 
-                if (products.length === 0) {
-                    showMessage('error', 'No products found with that title');
-                } else if (products.length === 1) {
-                    // Only one result - auto-select it
-                    showMessage('success', 'Found 1 product');
-                    handleSelectProduct(products[0]);
+                    setSearchResults(products);
+
+                    if (products.length === 0) {
+                        showMessage('error', 'No products found with that title');
+                    } else if (products.length === 1) {
+                        showMessage('success', 'Found 1 product');
+                        handleSelectProduct(products[0]);
+                    }
                 }
             } else {
                 showMessage('error', result.error || 'Failed to search products');
                 setSearchResults([]);
+                setMultiProducts([]);
             }
         } catch (error) {
             showMessage('error', `Error: ${error.message}`);
             setSearchResults([]);
+            setMultiProducts([]);
         } finally {
             setLoading(false);
         }
@@ -102,7 +132,6 @@ function BarcodeUpdateByTitle() {
 
             if (result.success) {
                 showMessage('success', 'Barcode updated successfully!');
-                // Update the selected product with new barcode
                 setSelectedProduct({ ...selectedProduct, barcode: newBarcode.trim() });
             } else {
                 showMessage('error', result.error || 'Failed to update barcode');
@@ -114,11 +143,76 @@ function BarcodeUpdateByTitle() {
         }
     };
 
+    // Multi-update handlers
+    const handleMultiBarcodeChange = (index, value) => {
+        setMultiProducts(prev => prev.map((p, i) =>
+            i === index ? { ...p, newBarcode: value } : p
+        ));
+    };
+
+    const handleMultiToggleSelect = (index) => {
+        setMultiProducts(prev => prev.map((p, i) =>
+            i === index ? { ...p, selected: !p.selected } : p
+        ));
+    };
+
+    const handleMultiUpdateAll = async () => {
+        const toUpdate = multiProducts.filter(p => p.selected && p.newBarcode.trim());
+
+        if (toUpdate.length === 0) {
+            showMessage('error', 'Please enter barcodes for at least one selected product');
+            return;
+        }
+
+        setMultiUpdating(true);
+        let successCount = 0;
+        let failCount = 0;
+
+        // Update each product sequentially
+        for (let i = 0; i < multiProducts.length; i++) {
+            const product = multiProducts[i];
+            if (!product.selected || !product.newBarcode.trim()) continue;
+
+            // Mark as updating
+            setMultiProducts(prev => prev.map((p, idx) =>
+                idx === i ? { ...p, updating: true } : p
+            ));
+
+            try {
+                const result = await api.updateBarcode(product.variantId, product.newBarcode.trim());
+                if (result.success) {
+                    successCount++;
+                    setMultiProducts(prev => prev.map((p, idx) =>
+                        idx === i ? { ...p, updating: false, updated: true, barcode: product.newBarcode.trim(), error: null } : p
+                    ));
+                } else {
+                    failCount++;
+                    setMultiProducts(prev => prev.map((p, idx) =>
+                        idx === i ? { ...p, updating: false, error: result.error || 'Failed' } : p
+                    ));
+                }
+            } catch (error) {
+                failCount++;
+                setMultiProducts(prev => prev.map((p, idx) =>
+                    idx === i ? { ...p, updating: false, error: error.message } : p
+                ));
+            }
+        }
+
+        setMultiUpdating(false);
+        if (failCount === 0) {
+            showMessage('success', `All ${successCount} barcode(s) updated successfully!`);
+        } else {
+            showMessage('error', `${successCount} succeeded, ${failCount} failed`);
+        }
+    };
+
     const handleReset = () => {
         setSearchTitle('');
         setSearchResults([]);
         setSelectedProduct(null);
         setNewBarcode('');
+        setMultiProducts([]);
         setMessage({ type: '', text: '' });
     };
 
@@ -192,10 +286,61 @@ function BarcodeUpdateByTitle() {
                     {/* Search Section */}
                     {!selectedProduct && (
                         <div className="section" style={{ marginBottom: '2rem' }}>
-                            <h3 style={{ marginBottom: '1rem', fontSize: '1.1rem' }}>
-                                <FaSearch style={{ marginRight: '0.5rem' }} />
-                                Search Product by Title
-                            </h3>
+                            <div style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                marginBottom: '1rem'
+                            }}>
+                                <h3 style={{ fontSize: '1.1rem' }}>
+                                    <FaSearch style={{ marginRight: '0.5rem' }} />
+                                    Search Product by Title
+                                </h3>
+
+                                {/* Multi-Update Toggle */}
+                                <button
+                                    onClick={() => {
+                                        setMultiMode(!multiMode);
+                                        setMultiProducts([]);
+                                        setSearchResults([]);
+                                    }}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '0.5rem',
+                                        padding: '0.5rem 1rem',
+                                        borderRadius: '8px',
+                                        border: multiMode ? '2px solid var(--primary)' : '2px solid var(--border)',
+                                        background: multiMode
+                                            ? 'linear-gradient(135deg, rgba(59,130,246,0.1), rgba(147,51,234,0.1))'
+                                            : 'var(--bg-secondary)',
+                                        color: multiMode ? 'var(--primary)' : 'var(--text-secondary)',
+                                        cursor: 'pointer',
+                                        fontWeight: multiMode ? '700' : '500',
+                                        fontSize: '0.85rem',
+                                        transition: 'all 0.3s ease'
+                                    }}
+                                    title="Enable to update barcodes for multiple products with the same title"
+                                >
+                                    <FaClone />
+                                    {multiMode ? 'Multi-Update ON' : 'Multi-Update'}
+                                </button>
+                            </div>
+
+                            {multiMode && (
+                                <div style={{
+                                    padding: '0.75rem 1rem',
+                                    background: 'linear-gradient(135deg, rgba(59,130,246,0.08), rgba(147,51,234,0.08))',
+                                    borderRadius: '8px',
+                                    marginBottom: '1rem',
+                                    fontSize: '0.85rem',
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid rgba(59,130,246,0.2)'
+                                }}>
+                                    💡 <strong>Multi-Update mode:</strong> Search a title and all matching products will be shown.
+                                    Enter individual barcodes for each product and update them all at once.
+                                </div>
+                            )}
 
                             <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
                                 <input
@@ -217,8 +362,8 @@ function BarcodeUpdateByTitle() {
                                 </button>
                             </div>
 
-                            {/* Search Results */}
-                            {searchResults.length > 0 && (
+                            {/* Single mode: Search Results */}
+                            {!multiMode && searchResults.length > 0 && (
                                 <div>
                                     <h4 style={{ marginBottom: '1rem', fontSize: '1rem', color: 'var(--text-secondary)' }}>
                                         Select a product to update its barcode:
@@ -303,11 +448,241 @@ function BarcodeUpdateByTitle() {
                                     </div>
                                 </div>
                             )}
+
+                            {/* Multi mode: All products with barcode inputs */}
+                            {multiMode && multiProducts.length > 0 && (
+                                <div>
+                                    <div style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        marginBottom: '1rem'
+                                    }}>
+                                        <h4 style={{ fontSize: '1rem', color: 'var(--text-secondary)' }}>
+                                            {multiProducts.length} product{multiProducts.length > 1 ? 's' : ''} found — enter barcodes:
+                                        </h4>
+                                        <span style={{
+                                            fontSize: '0.85rem',
+                                            color: 'var(--text-tertiary)'
+                                        }}>
+                                            {multiProducts.filter(p => p.selected).length} selected
+                                        </span>
+                                    </div>
+
+                                    <div style={{
+                                        display: 'grid',
+                                        gap: '1rem',
+                                        maxHeight: '500px',
+                                        overflowY: 'auto',
+                                        padding: '0.25rem'
+                                    }}>
+                                        {multiProducts.map((product, index) => (
+                                            <div
+                                                key={product.productId || index}
+                                                style={{
+                                                    padding: '1rem',
+                                                    border: product.updated
+                                                        ? '2px solid #22c55e'
+                                                        : product.error
+                                                            ? '2px solid #ef4444'
+                                                            : product.selected
+                                                                ? '2px solid var(--primary)'
+                                                                : '2px solid var(--border)',
+                                                    borderRadius: '10px',
+                                                    backgroundColor: product.updated
+                                                        ? 'rgba(34,197,94,0.05)'
+                                                        : product.error
+                                                            ? 'rgba(239,68,68,0.05)'
+                                                            : 'var(--bg-secondary)',
+                                                    opacity: product.selected ? 1 : 0.6,
+                                                    transition: 'all 0.3s ease'
+                                                }}
+                                            >
+                                                <div style={{
+                                                    display: 'flex',
+                                                    alignItems: 'flex-start',
+                                                    gap: '1rem'
+                                                }}>
+                                                    {/* Checkbox */}
+                                                    <div
+                                                        onClick={() => !product.updated && handleMultiToggleSelect(index)}
+                                                        style={{
+                                                            width: '24px',
+                                                            height: '24px',
+                                                            borderRadius: '6px',
+                                                            border: product.selected
+                                                                ? '2px solid var(--primary)'
+                                                                : '2px solid var(--border)',
+                                                            backgroundColor: product.selected ? 'var(--primary)' : 'transparent',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center',
+                                                            cursor: product.updated ? 'default' : 'pointer',
+                                                            flexShrink: 0,
+                                                            marginTop: '0.25rem',
+                                                            transition: 'all 0.2s ease'
+                                                        }}
+                                                    >
+                                                        {product.selected && (
+                                                            <FaCheck
+                                                                size={12}
+                                                                color="white"
+                                                            />
+                                                        )}
+                                                    </div>
+
+                                                    {/* Image */}
+                                                    {product.imageUrl && (
+                                                        <img
+                                                            src={product.imageUrl}
+                                                            alt={product.title}
+                                                            style={{
+                                                                width: '60px',
+                                                                height: '60px',
+                                                                objectFit: 'cover',
+                                                                borderRadius: '6px',
+                                                                flexShrink: 0
+                                                            }}
+                                                        />
+                                                    )}
+
+                                                    {/* Info + barcode input */}
+                                                    <div style={{ flex: 1, minWidth: 0 }}>
+                                                        <div style={{
+                                                            fontWeight: '600',
+                                                            fontSize: '0.95rem',
+                                                            marginBottom: '0.25rem',
+                                                            color: product.updated ? '#22c55e' : 'var(--text-primary)'
+                                                        }}>
+                                                            {product.title}
+                                                            {product.updated && <FaCheck style={{ marginLeft: '0.5rem', color: '#22c55e' }} />}
+                                                        </div>
+                                                        <div style={{
+                                                            fontSize: '0.8rem',
+                                                            color: 'var(--text-tertiary)',
+                                                            marginBottom: '0.5rem',
+                                                            display: 'flex',
+                                                            gap: '1rem',
+                                                            flexWrap: 'wrap'
+                                                        }}>
+                                                            <span>
+                                                                Current: <strong style={{ fontFamily: 'monospace' }}>
+                                                                    {product.barcode || 'Not set'}
+                                                                </strong>
+                                                            </span>
+                                                            <span>Price: <Currency amount={product.price} /></span>
+                                                            <span>Status: {product.status}</span>
+                                                            <span>ID: {product.productId}</span>
+                                                        </div>
+
+                                                        {/* Barcode input */}
+                                                        {!product.updated && (
+                                                            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                                                <input
+                                                                    type="text"
+                                                                    className="input"
+                                                                    placeholder="Enter new barcode..."
+                                                                    value={product.newBarcode}
+                                                                    onChange={(e) => handleMultiBarcodeChange(index, e.target.value)}
+                                                                    disabled={!product.selected || multiUpdating}
+                                                                    style={{
+                                                                        flex: 1,
+                                                                        padding: '0.5rem 0.75rem',
+                                                                        fontSize: '0.9rem',
+                                                                        fontFamily: 'monospace'
+                                                                    }}
+                                                                />
+                                                                {product.updating && (
+                                                                    <span style={{
+                                                                        fontSize: '0.8rem',
+                                                                        color: 'var(--primary)',
+                                                                        whiteSpace: 'nowrap'
+                                                                    }}>
+                                                                        Updating...
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Error message */}
+                                                        {product.error && (
+                                                            <div style={{
+                                                                fontSize: '0.8rem',
+                                                                color: '#ef4444',
+                                                                marginTop: '0.25rem'
+                                                            }}>
+                                                                ❌ {product.error}
+                                                            </div>
+                                                        )}
+
+                                                        {/* Success */}
+                                                        {product.updated && (
+                                                            <div style={{
+                                                                fontSize: '0.8rem',
+                                                                color: '#22c55e',
+                                                                marginTop: '0.25rem',
+                                                                fontFamily: 'monospace'
+                                                            }}>
+                                                                ✅ Updated to: {product.barcode}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Update All Button */}
+                                    {!multiProducts.every(p => p.updated) && (
+                                        <div style={{ marginTop: '1.5rem' }}>
+                                            <button
+                                                className="btn btn-primary"
+                                                onClick={handleMultiUpdateAll}
+                                                disabled={
+                                                    multiUpdating ||
+                                                    multiProducts.filter(p => p.selected && p.newBarcode.trim()).length === 0
+                                                }
+                                                style={{
+                                                    width: '100%',
+                                                    padding: '0.85rem',
+                                                    fontSize: '1rem',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '0.5rem'
+                                                }}
+                                            >
+                                                <FaBarcode />
+                                                {multiUpdating
+                                                    ? 'Updating Barcodes...'
+                                                    : `Update ${multiProducts.filter(p => p.selected && p.newBarcode.trim()).length} Barcode(s)`
+                                                }
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* All done */}
+                                    {multiProducts.length > 0 && multiProducts.every(p => p.updated || !p.selected) && (
+                                        <div style={{
+                                            marginTop: '1.5rem',
+                                            textAlign: 'center'
+                                        }}>
+                                            <button
+                                                className="btn btn-secondary"
+                                                onClick={handleReset}
+                                                style={{ marginTop: '0.5rem' }}
+                                            >
+                                                ← Search New Title
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
 
-                    {/* Update Barcode Section */}
-                    {selectedProduct && (
+                    {/* Single mode: Update Barcode Section */}
+                    {!multiMode && selectedProduct && (
                         <div>
                             <button
                                 className="btn btn-secondary"
@@ -366,7 +741,7 @@ function BarcodeUpdateByTitle() {
                     )}
 
                     {/* Instructions */}
-                    {!selectedProduct && searchResults.length === 0 && (
+                    {!selectedProduct && searchResults.length === 0 && multiProducts.length === 0 && (
                         <div className="section" style={{
                             backgroundColor: 'var(--bg-secondary)',
                             border: '2px dashed var(--border)',
@@ -381,7 +756,9 @@ function BarcodeUpdateByTitle() {
                                 1. Enter a product title or partial title in the search box<br />
                                 2. Select a product from the search results<br />
                                 3. Enter the new barcode value<br />
-                                4. Click "Update Barcode" to save changes
+                                4. Click "Update Barcode" to save changes<br /><br />
+                                <strong>💡 Tip:</strong> Enable <strong>Multi-Update</strong> to update barcodes for
+                                multiple products with the same title at once.
                             </p>
                         </div>
                     )}

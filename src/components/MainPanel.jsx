@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaDollarSign, FaImage, FaEdit, FaBox, FaBoxOpen, FaBarcode, FaSearch, FaToggleOn, FaToggleOff, FaFileAlt, FaTags } from 'react-icons/fa';
+import { FaDollarSign, FaImage, FaEdit, FaBox, FaBoxOpen, FaBarcode, FaSearch, FaToggleOn, FaToggleOff, FaFileAlt, FaTags, FaTrash, FaPlusSquare } from 'react-icons/fa';
 import { api } from '../services/api';
 import Currency from './Currency';
 
@@ -89,6 +89,20 @@ function MainPanel({ onSelectOperation }) {
             icon: FaTags,
             description: 'Change product categories/types',
             color: '#ec4899'
+        },
+        {
+            id: 'deleteByBarcode',
+            title: 'Delete by Barcode',
+            icon: FaTrash,
+            description: 'Bulk delete products using barcode list',
+            color: '#dc2626'
+        },
+        {
+            id: 'createWithImages',
+            title: 'Create Products',
+            icon: FaPlusSquare,
+            description: 'Upload a CSV, search Google Images per title, paste the URL, then create the products in Shopify',
+            color: '#0ea5e9'
         }
     ];
 

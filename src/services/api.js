@@ -73,6 +73,22 @@ export const api = {
         return response.data;
     },
 
+    // Bulk jobs - run server-side so they survive the UI being closed/reloaded
+    startBulkJob: async (operation, rows, locationId) => {
+        const response = await axios.post(`${API_BASE}/jobs/bulk-update`, { operation, rows, locationId });
+        return response.data;
+    },
+
+    getJob: async (jobId) => {
+        const response = await axios.get(`${API_BASE}/jobs/${jobId}`);
+        return response.data;
+    },
+
+    getActiveJob: async () => {
+        const response = await axios.get(`${API_BASE}/jobs/active`);
+        return response.data;
+    },
+
     // Lookup product by title
     lookupProductByTitle: async (title) => {
         const response = await axios.post(`${API_BASE}/product/lookup-by-title`, { title });
@@ -101,6 +117,20 @@ export const api = {
             lineItemId,
             newVariantId,
             updatePrice
+        });
+        return response.data;
+    },
+
+    // Delete product
+    deleteProduct: async (productId) => {
+        const response = await axios.delete(`${API_BASE}/product/${productId}`);
+        return response.data;
+    },
+
+    // Create a new product
+    createProduct: async ({ title, description, category, price, barcode, imageUrl, status }) => {
+        const response = await axios.post(`${API_BASE}/product/create`, {
+            title, description, category, price, barcode, imageUrl, status
         });
         return response.data;
     }

@@ -23,11 +23,6 @@ function BulkUpdate({ operation }) {
         scrollToBottom();
     }, [logs]);
 
-    const addLog = (message, type = 'info') => {
-        const timestamp = new Date().toLocaleTimeString();
-        setLogs(prev => [...prev, { timestamp, message, type }]);
-    };
-
     const getColumnName = () => {
         switch (operation) {
             case 'price': return 'price';
@@ -100,6 +95,63 @@ function BulkUpdate({ operation }) {
         }
     };
 
+    const pollIntervalRef = useRef(null);
+
+    const applyJobState = (job) => {
+        setResults(job.results);
+        setLogs(job.logs);
+        setProgress(job.total > 0 ? Math.round((job.processed / job.total) * 100) : 0);
+        setCurrentProduct({
+            batchIndex: job.currentBatch,
+            totalBatches: job.totalBatches,
+            processedCount: job.processed,
+            total: job.total
+        });
+    };
+
+    const pollJob = (jobId) => {
+        if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+
+        pollIntervalRef.current = setInterval(async () => {
+            try {
+                const response = await api.getJob(jobId);
+                if (!response.success) return;
+
+                applyJobState(response.job);
+
+                if (response.job.status !== 'running') {
+                    clearInterval(pollIntervalRef.current);
+                    pollIntervalRef.current = null;
+                    setCurrentProduct(null);
+                    setProcessing(false);
+                }
+            } catch {
+                // transient poll failure - try again on next tick
+            }
+        }, 1500);
+    };
+
+    // Resume an already-running job on mount (e.g. after closing/reopening the app)
+    useEffect(() => {
+        (async () => {
+            try {
+                const response = await api.getActiveJob();
+                if (response.success && response.job && response.job.operation === operation) {
+                    setProcessing(true);
+                    applyJobState(response.job);
+                    pollJob(response.job.id);
+                }
+            } catch {
+                // ignore - just show the normal upload screen
+            }
+        })();
+
+        return () => {
+            if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [operation]);
+
     const handleProcess = async () => {
         if (data.length === 0) {
             alert('No data to process');
@@ -113,146 +165,25 @@ function BulkUpdate({ operation }) {
         setCurrentProduct(null);
 
         const columnName = getColumnName();
-        const processedResults = [];
-        const total = data.length;
 
-        addLog(`🚀 Starting bulk ${operation} update for ${total} products`, 'info');
+        const rows = data.map(row => ({
+            barcode: row.barcode || row.Barcode,
+            value: row[columnName] || row[columnName.charAt(0).toUpperCase() + columnName.slice(1)]
+        }));
 
-        for (let i = 0; i < data.length; i++) {
-            const row = data[i];
-            const barcode = row.barcode || row.Barcode;
-            const value = row[columnName] || row[columnName.charAt(0).toUpperCase() + columnName.slice(1)];
-
-            setCurrentProduct({ barcode, value, index: i + 1, total });
-            addLog(`[${i + 1}/${total}] Processing barcode: ${barcode}`, 'info');
-
-            if (!barcode) {
-                addLog(`❌ Skipping row ${i + 1}: Missing barcode`, 'error');
-                processedResults.push({
-                    barcode: 'N/A',
-                    success: false,
-                    error: 'Missing barcode',
-                    value: value || 'N/A'
-                });
-                setProgress(Math.round(((i + 1) / total) * 100));
-                continue;
+        try {
+            const response = await api.startBulkJob(operation, rows);
+            if (!response.success) {
+                alert(response.error || 'Could not start the job');
+                setProcessing(false);
+                return;
             }
-
-            try {
-                // Lookup product
-                addLog(`🔍 Looking up product with barcode: ${barcode}`, 'info');
-                const productData = await api.lookupProduct(barcode);
-
-                if (!productData.success) {
-                    addLog(`❌ Product not found: ${barcode}`, 'error');
-                    processedResults.push({
-                        barcode,
-                        success: false,
-                        error: 'Product not found',
-                        value: value || 'N/A'
-                    });
-                    setProgress(Math.round(((i + 1) / total) * 100));
-                    continue;
-                }
-
-                const product = productData.data;
-                addLog(`✓ Found product: ${product.title}`, 'success');
-
-                let result;
-                let oldPrice = null;
-                let skippedDueToPrice = false;
-
-                // Special handling for price updates - check if price change is significant
-                if (operation === 'price') {
-                    oldPrice = parseFloat(product.price);
-                    const newPrice = parseFloat(value);
-                    const priceDifference = Math.abs(newPrice - oldPrice);
-
-                    if (priceDifference < 0.01) {
-                        addLog(`⏭️ Skipping ${product.title}: Price difference (${priceDifference.toFixed(2)} AED) is less than 0.01 AED`, 'info');
-                        addLog(`   Old: ${oldPrice.toFixed(2)} AED → New: ${newPrice.toFixed(2)} AED`, 'info');
-                        skippedDueToPrice = true;
-                        result = {
-                            success: true,
-                            skipped: true,
-                            message: `Skipped - price difference too small (${priceDifference.toFixed(2)} AED)`
-                        };
-                    } else {
-                        addLog(`⚙️ Updating price: ${oldPrice.toFixed(2)} AED → ${newPrice.toFixed(2)} AED (Δ ${priceDifference.toFixed(2)} AED)`, 'info');
-                        result = await api.updatePrice(product.variantId, value);
-                    }
-                } else {
-                    addLog(`⚙️ Updating ${operation}: ${value}`, 'info');
-                }
-
-                // Perform update based on operation (skip if already handled above)
-                if (!skippedDueToPrice && operation !== 'price') {
-                    switch (operation) {
-                        case 'image':
-                            result = await api.uploadImage(product.productId, value);
-                            break;
-                        case 'title':
-                            result = await api.updateTitle(product.productId, value);
-                            break;
-                        case 'description':
-                            result = await api.updateDescription(product.productId, value);
-                            break;
-                        case 'category':
-                            result = await api.updateCategory(product.productId, value);
-                            break;
-                        case 'status':
-                            result = await api.updateStatus(product.productId, value);
-                            break;
-                        case 'stock':
-                            result = await api.adjustInventory(product.inventoryItemId, parseInt(value));
-                            break;
-                        default:
-                            result = { success: false, error: 'Invalid operation' };
-                    }
-                }
-
-                if (result.success) {
-                    if (result.skipped) {
-                        addLog(`⏭️ Skipped ${product.title} - ${result.message}`, 'info');
-                    } else {
-                        addLog(`✅ Successfully updated ${product.title}`, 'success');
-                    }
-                } else {
-                    const errorMsg = typeof result.error === 'object'
-                        ? JSON.stringify(result.error)
-                        : result.error;
-                    addLog(`❌ Failed to update ${product.title}: ${errorMsg}`, 'error');
-                }
-
-                processedResults.push({
-                    barcode,
-                    title: product.title,
-                    oldPrice: operation === 'price' ? oldPrice : null,
-                    value: value,
-                    success: result.success,
-                    skipped: result.skipped || false,
-                    error: result.success ? (result.skipped ? result.message : null) : result.error
-                });
-
-            } catch (err) {
-                const errorMsg = err.message || 'Update failed';
-                addLog(`❌ Error processing ${barcode}: ${errorMsg}`, 'error');
-                processedResults.push({
-                    barcode,
-                    value: value || 'N/A',
-                    success: false,
-                    error: errorMsg
-                });
-            }
-
-            setProgress(Math.round(((i + 1) / total) * 100));
-            setResults([...processedResults]);
+            pollJob(response.jobId);
+        } catch (err) {
+            const errorMsg = err.response?.data?.error || 'Failed to start bulk job';
+            alert(errorMsg);
+            setProcessing(false);
         }
-
-        setCurrentProduct(null);
-        addLog(`🎉 Bulk update completed! ${processedResults.filter(r => r.success).length}/${total} successful`, 'success');
-        setResults(processedResults);
-        setProcessing(false);
     };
 
     const downloadTemplate = () => {
@@ -413,10 +344,10 @@ function BulkUpdate({ operation }) {
                             <FaSpinner style={{ color: 'var(--primary)', animation: 'spin 1s linear infinite' }} size={24} />
                             <div style={{ flex: 1 }}>
                                 <div style={{ fontWeight: '700', fontSize: '1rem', marginBottom: '0.25rem' }}>
-                                    Processing {currentProduct.index} of {currentProduct.total}
+                                    Processing batch {currentProduct.batchIndex} of {currentProduct.totalBatches}
                                 </div>
                                 <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                                    Barcode: <code>{currentProduct.barcode}</code> → Value: <code>{currentProduct.value}</code>
+                                    {currentProduct.processedCount} / {currentProduct.total} products processed
                                 </div>
                             </div>
                         </div>
@@ -465,7 +396,7 @@ function BulkUpdate({ operation }) {
                                         lineHeight: '1.6'
                                     }}
                                 >
-                                    <span style={{ color: '#666' }}>[{log.timestamp}]</span> {log.message}
+                                    <span style={{ color: '#666' }}>[{new Date(log.timestamp).toLocaleTimeString()}]</span> {log.message}
                                 </div>
                             ))}
                             <div ref={logsEndRef} />

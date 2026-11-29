@@ -315,7 +315,7 @@ function StatusUpdate() {
                                                             <div>
                                                                 <strong>Status:</strong>{' '}
                                                                 <span style={{
-                                                                    color: product.status === 'ACTIVE' ? '#10b981' : '#ef4444',
+                                                                    color: product.status === 'ACTIVE' ? '#10b981' : product.status === 'ARCHIVED' ? '#f59e0b' : '#ef4444',
                                                                     fontWeight: '700'
                                                                 }}>
                                                                     {product.status}
@@ -381,23 +381,26 @@ function StatusUpdate() {
                                         borderRadius: '6px',
                                         fontSize: '1.1rem',
                                         fontWeight: '700',
-                                        color: selectedProduct.status === 'ACTIVE' ? '#10b981' : '#ef4444'
+                                        color: selectedProduct.status === 'ACTIVE' ? '#10b981' : selectedProduct.status === 'ARCHIVED' ? '#f59e0b' : '#ef4444'
                                     }}>
                                         {selectedProduct.status === 'ACTIVE' ? (
                                             <><FaToggleOn style={{ marginRight: '0.5rem' }} /> ACTIVE</>
+                                        ) : selectedProduct.status === 'ARCHIVED' ? (
+                                            <><FaToggleOff style={{ marginRight: '0.5rem' }} /> ARCHIVED (Unlisted)</>
                                         ) : (
                                             <><FaToggleOff style={{ marginRight: '0.5rem' }} /> DRAFT</>
                                         )}
                                     </div>
                                 </div>
 
-                                <div style={{ display: 'flex', gap: '1rem' }}>
+                                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                                     <button
                                         className="btn"
                                         onClick={() => handleStatusUpdate('active')}
                                         disabled={loading || selectedProduct.status === 'ACTIVE'}
                                         style={{
                                             flex: 1,
+                                            minWidth: '140px',
                                             background: selectedProduct.status === 'ACTIVE' ? 'var(--surface)' : '#10b981',
                                             borderColor: '#10b981',
                                             color: selectedProduct.status === 'ACTIVE' ? 'var(--text-secondary)' : '#fff',
@@ -414,6 +417,7 @@ function StatusUpdate() {
                                         disabled={loading || selectedProduct.status === 'DRAFT'}
                                         style={{
                                             flex: 1,
+                                            minWidth: '140px',
                                             background: selectedProduct.status === 'DRAFT' ? 'var(--surface)' : '#ef4444',
                                             borderColor: '#ef4444',
                                             color: selectedProduct.status === 'DRAFT' ? 'var(--text-secondary)' : '#fff',
@@ -422,6 +426,23 @@ function StatusUpdate() {
                                     >
                                         {loading ? 'Updating...' : (
                                             <><FaToggleOff style={{ marginRight: '0.5rem' }} /> Set to DRAFT</>
+                                        )}
+                                    </button>
+                                    <button
+                                        className="btn"
+                                        onClick={() => handleStatusUpdate('archived')}
+                                        disabled={loading || selectedProduct.status === 'ARCHIVED'}
+                                        style={{
+                                            flex: 1,
+                                            minWidth: '140px',
+                                            background: selectedProduct.status === 'ARCHIVED' ? 'var(--surface)' : '#f59e0b',
+                                            borderColor: '#f59e0b',
+                                            color: selectedProduct.status === 'ARCHIVED' ? 'var(--text-secondary)' : '#fff',
+                                            opacity: selectedProduct.status === 'ARCHIVED' ? 0.5 : 1
+                                        }}
+                                    >
+                                        {loading ? 'Updating...' : (
+                                            <><FaToggleOff style={{ marginRight: '0.5rem' }} /> Set to ARCHIVED</>
                                         )}
                                     </button>
                                 </div>
@@ -445,7 +466,7 @@ function StatusUpdate() {
                                 1. Choose to look up by <strong>Barcode</strong> or <strong>Title</strong><br />
                                 2. Enter the barcode or product title and search<br />
                                 3. Select a product (if multiple results)<br />
-                                4. Click "Set to ACTIVE" or "Set to DRAFT"
+                                4. Click "Set to ACTIVE", "Set to DRAFT", or "Set to ARCHIVED" (unlist)
                             </p>
                         </div>
                     )}

@@ -1,13 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import SingleUpdate from './SingleUpdate';
 import BulkUpdate from './BulkUpdate';
 import BarcodeUpdateByTitle from './BarcodeUpdateByTitle';
 import DescriptionUpdateByTitle from './DescriptionUpdateByTitle';
 import StatusUpdate from './StatusUpdate';
 import OrderSubstitution from './OrderSubstitution';
+import BulkDeleteByBarcode from './BulkDeleteByBarcode';
+import CreateProductsWithImages from './CreateProductsWithImages';
+import { api } from '../services/api';
 
 function UpdatePanel({ operation }) {
     const [mode, setMode] = useState('single'); // 'single' or 'bulk'
+
+    // If a bulk job for this operation is already running server-side, land on the Bulk tab
+    useEffect(() => {
+        (async () => {
+            try {
+                const response = await api.getActiveJob();
+                if (response.success && response.job && response.job.operation === operation) {
+                    setMode('bulk');
+                }
+            } catch {
+                // ignore - default tab stays as-is
+            }
+        })();
+    }, [operation]);
 
     const operationTitles = {
         price: 'Update Price',
@@ -17,7 +34,8 @@ function UpdatePanel({ operation }) {
         barcode: 'Update Barcode by Title',
         descByTitle: 'Update Description by Title',
         status: 'Update Status',
-        substitution: 'Order Substitution'
+        substitution: 'Order Substitution',
+        deleteByBarcode: 'Delete Products by Barcode'
     };
 
     // For barcode operation, show only the barcode update by title component
@@ -52,6 +70,24 @@ function UpdatePanel({ operation }) {
         return (
             <div>
                 <OrderSubstitution />
+            </div>
+        );
+    }
+
+    // For bulk delete by barcode
+    if (operation === 'deleteByBarcode') {
+        return (
+            <div>
+                <BulkDeleteByBarcode />
+            </div>
+        );
+    }
+
+    // For creating new products with Google-Images-sourced photos
+    if (operation === 'createWithImages') {
+        return (
+            <div>
+                <CreateProductsWithImages />
             </div>
         );
     }
